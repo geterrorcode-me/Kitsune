@@ -377,6 +377,7 @@ export default {
       );
     }
 
+
     if (path.startsWith("/watch/")) return json({ error: "Not found" }, 404);
 
     return json({

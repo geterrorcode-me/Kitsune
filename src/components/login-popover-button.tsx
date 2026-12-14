@@ -3,7 +3,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import Button from "./common/custom-button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Input } from "./ui/input";
-import DiscordIcon from "@/icons/discord";
+import GoogleIcon from "@/icons/google";
 import { pb } from "@/lib/pocketbase";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/auth-store";
@@ -112,28 +112,68 @@ function LoginPopoverButton() {
     });
   };
 
-  const loginWithDiscord = async () => {
-    const res = await pb.collection("users").authWithOAuth2({
-      provider: "discord",
-    });
+  const loginWithGoogle = async () => {
+    // Buka popup SECARA SINKRON dari klik user. SDK PocketBase membuka popup
+    // setelah listAuthMethods + realtime subscribe (async), yang diblokir
+    // popup-blocker browser modern (gejala: jendela about:blank kosong).
+    // Popup yang sudah terbuka di sini tinggal diarahkan SDK ke URL Google.
+    const w = 500;
+    const h = 640;
+    const left = window.screenX + (window.outerWidth - w) / 2;
+    const top = window.screenY + (window.outerHeight - h) / 2;
+    const popup = window.open(
+      "about:blank",
+      "kitsune_google_login",
+      `width=${w},height=${h},left=${left},top=${top},menubar=no,toolbar=no,location=yes,resizable=yes,scrollbars=yes`
+    );
 
-    if (pb.authStore.isValid && pb.authStore.record) {
-      await pb.collection("users").update(pb.authStore.record?.id!, {
-        username: res.meta?.username,
-      });
+    // IMPORTANT: alur POPUP SDK butuh SSE realtime PocketBase buat nerima
+    // auth code balik. Cloudflare (tunnel/queen) memutus long-lived SSE →
+    // popup menggantung di about:blank. Maka pakai alur REDIRECT PENUH
+    // (authWithOAuth2Code) yang murni HTTP, tidak butuh realtime.
+    try {
+      // 1) buat PKCE verifier (random 128 char), challenge = S256
+      const array = new Uint32Array(32);
+      crypto.getRandomValues(array);
+      const codeVerifier = Array.from(array, (d) => d.toString(36)).join("").slice(0, 128);
+      const buf = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(codeVerifier)
+      );
+      const b64 = String.fromCharCode(...new Uint8Array(buf));
+      const codeChallenge = btoa(b64)
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
 
-      toast.success("Login successful", { style: { background: "green" } });
-      auth.setAuth({
-        id: pb.authStore.record.id,
-        email: pb.authStore.record.email,
-        username: pb.authStore.record.username,
-        avatar: pb.authStore.record.avatar,
-        collectionId: pb.authStore.record.collectionId,
-        collectionName: pb.authStore.record.collectionName,
-        autoSkip: pb.authStore.record.autoSkip,
-        created: pb.authStore.record.created,
-      });
+      // verifier dibutuhkan lagi setelah Google redirect balik → simpan
+      localStorage.setItem("kitsune_oauth_verifier", codeVerifier);
+
+      // 2) ambil authURL dari auth-methods (pb sudah tahu BASE URL dari env)
+      const methods = await pb.collection("users").listAuthMethods();
+      const prov = methods.oauth2.providers.find((x: any) => x.name === "google");
+      if (!prov) throw new Error("Provider google tidak terdaftar");
+
+      // redirect_uri harus PERSIS sama dengan yang dipakai saat tukar code
+      // dan harus terdaftar di Google Cloud OAuth client.
+      const redirectUri = window.location.origin + "/auth/oauth2-redirect";
+
+      const u = new URL(prov.authURL);
+      u.searchParams.set("code_challenge", codeChallenge);
+      u.searchParams.set("code_challenge_method", "S256");
+      u.searchParams.set("redirect_uri", redirectUri);
+      u.searchParams.set("response_type", "code");
+
+      // 3) redirect tab INI ke Google (bukan popup) — tanpa popup blocker
+      if (popup && !popup.closed) popup.close();
+      window.location.assign(u.toString());
+      return;
+    } catch (e: any) {
+      if (popup && !popup.closed) popup.close();
+      toast.error("Gagal memproses login Google: " + (e?.message || "error"));
     }
+    // Sisa aliran (tukar code, simpan sesi) dikerjakan halaman
+    // /auth/oauth2-redirect setelah Google redirect balik ke aplikasi.
   };
 
   return (
@@ -202,10 +242,10 @@ function LoginPopoverButton() {
               variant="default"
               className="bg-blue-600 hover:bg-blue-800 text-white w-full text-xs"
               size="sm"
-              onClick={loginWithDiscord}
+              onClick={loginWithGoogle}
             >
-              <DiscordIcon className="mr-2" />
-              Login with Discord
+              <GoogleIcon className="mr-2" />
+              Login with Google
             </Button>
           </TabsContent>
           <TabsContent value="signup" className="flex flex-col gap-2">
@@ -267,10 +307,10 @@ function LoginPopoverButton() {
               variant="default"
               className="bg-blue-600 hover:bg-blue-800 text-white w-full text-xs"
               size="sm"
-              onClick={loginWithDiscord}
+              onClick={loginWithGoogle}
             >
-              <DiscordIcon className="mr-2" />
-              Signup with Discord
+              <GoogleIcon className="mr-2" />
+              Signup with Google
             </Button>
           </TabsContent>
         </Tabs>

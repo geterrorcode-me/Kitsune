@@ -45,11 +45,15 @@ const PROVIDERS = [
   { name: "anipm" },
   {
     name: "senshi",
-    upstreamBroken: "senshi.to currently returns Cloudflare HTTP 523",
+    // senshi.to menolak IP server asal (Cloudflare 403); TTL cooldown di
+    // provider menjaga cache tetap terlayani, tapi scrape segar gagal.
+    upstreamBroken: "senshi.to currently returns Cloudflare HTTP 403",
   },
   {
     name: "animedunya",
-    upstreamBroken: "anime-dunya.com currently returns Cloudflare HTTP 403",
+    // Sudah pulih: anime-dunya.com tidak lagi 403. INCLUDE_BROKEN tetap
+    // berguna bila upstream kambuh lagi.
+    upstreamBroken: "anime-dunya.com upstream may throttle (HTTP 403) intermittently",
   },
 ];
 
@@ -89,7 +93,9 @@ for (const anime of activeAnime) {
         continue;
       }
 
-      await t.test(`${provider.name} episodes${testWatch ? " + watch" : ""}`, async () => {
+      // Timeout per provider: animegg scrape bisa >150s di jaringan lambat,
+      // tanpa timeout satu subtest menggantung seluruh suite tanpa batas.
+      await t.test(`${provider.name} episodes${testWatch ? " + watch" : ""}`, { timeout: 420_000 }, async () => {
         const epRes = await providersApp.fetch(
           new Request(`http://localhost/episodes/${provider.name}/${anime.id}?map=false`),
         );

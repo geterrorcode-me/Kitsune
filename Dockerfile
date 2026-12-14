@@ -19,6 +19,11 @@ COPY . .
 
 ENV NODE_ENV=production
 
+ARG NEXT_PUBLIC_POCKETBASE_URL=http://localhost:3101
+ARG POCKETBASE_ORIGIN=http://pocketbase:8090
+ENV POCKETBASE_ORIGIN=$POCKETBASE_ORIGIN
+ENV NEXT_PUBLIC_POCKETBASE_URL=$NEXT_PUBLIC_POCKETBASE_URL
+
 RUN npm run build
 
 # 3. Production image, copy all the files and run next

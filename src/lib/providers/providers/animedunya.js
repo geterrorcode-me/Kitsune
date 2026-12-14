@@ -20,7 +20,38 @@ async function resolveMalId(anilistId) {
 
 const DUNYA_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
+// Circuit breaker 429/403 (2026-12-14): situs animedunya men-throttle IP kita
+// setelah panggilan beruntun. Begitu kena 429/403, gearbox berhenti total
+// (tidak lanjut ke jalur fallback yang makin menghammer) dan masuk cooldown
+// (hormati Retry-After bila ada, default 5 menit, maks 30 menit). Cache Redis
+// yang sehat tidak tersentuh — hanya scrape segar yang dihentikan.
+let dunyaCooldownUntil = 0;
+
+function dunyaRetryAfterMs(response) {
+  const raw = response?.headers?.get?.("retry-after");
+  if (!raw) return null;
+  const secs = Number(raw);
+  if (Number.isFinite(secs) && secs > 0) return secs * 1000;
+  const when = Date.parse(raw);
+  return Number.isFinite(when) ? Math.max(0, when - Date.now()) : null;
+}
+
+function dunyaTrip429(error, response) {
+  const wait = dunyaRetryAfterMs(response);
+  const cooldown = Math.min(30 * 60 * 1000, Math.max(wait ?? 5 * 60 * 1000, 60 * 1000));
+  dunyaCooldownUntil = Date.now() + cooldown;
+  error.retryAfterMs = cooldown;
+  error.cooldownUntil = dunyaCooldownUntil;
+  return error;
+}
+
 async function fetchHtml(url) {
+  if (Date.now() < dunyaCooldownUntil) {
+    const err = new Error(`AnimeDunya: cooldown ${Math.ceil((dunyaCooldownUntil - Date.now()) / 1000)}s (429/403 backoff)`);
+    err.retryAfterMs = dunyaCooldownUntil - Date.now();
+    err.cooldownUntil = dunyaCooldownUntil;
+    throw err;
+  }
   const headers = {
     "User-Agent": DUNYA_UA,
     Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
@@ -28,12 +59,22 @@ async function fetchHtml(url) {
   };
   try {
     const res = await wreqFetch(url, { session: "animedunya", headers });
+    if (res.status === 429 || res.status === 403) {
+      throw dunyaTrip429(new Error(`AnimeDunya HTTP ${res.status}: cooldown (backoff)`), res);
+    }
     if (res.ok) return await res.text();
-  } catch {}
+  } catch (e) {
+    if (e?.retryAfterMs) throw e;
+  }
   try {
     const res = await fetch(url, { headers });
+    if (res.status === 429 || res.status === 403) {
+      throw dunyaTrip429(new Error(`AnimeDunya HTTP ${res.status}: cooldown (backoff)`), res);
+    }
     if (res.ok) return await res.text();
-  } catch {}
+  } catch (e) {
+    if (e?.retryAfterMs) throw e;
+  }
   return child_process.execFileSync(
     "curl",
     [

@@ -23,13 +23,30 @@ const geistSans = localFont({
 // });
 
 const APP_NAME = "Kitsune";
-const APP_DEFAULT_TITLE = "Kitsune | Anime Streaming";
-const APP_DESCRIPTION = "Stream your favourite anime with ease and no ads";
+const APP_DEFAULT_TITLE = "Kitsune | Nonton Anime Sub Indo Gratis";
+const APP_DESCRIPTION =
+  "Stream anime favoritmu gratis — Sub Indo & Dub, tanpa iklan, update episode terbaru. Dibawakan oleh PRIMEBYTE STUDIO DIGITAL.";
+const SITE_URL = "https://anime.pbs.my.id";
+const OG_IMAGE = `${SITE_URL}/og-image.jpg`;
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   applicationName: APP_NAME,
   title: APP_DEFAULT_TITLE,
   description: APP_DESCRIPTION,
+  keywords: [
+    "nonton anime",
+    "streaming anime",
+    "anime sub indo",
+    "anime dub",
+    "kitsune",
+    "anime gratis",
+    "PRIMEBYTE STUDIO DIGITAL",
+  ],
+  authors: [{ name: "PRIMEBYTE STUDIO DIGITAL", url: SITE_URL }],
+  creator: "PRIMEBYTE STUDIO DIGITAL",
+  publisher: "PRIMEBYTE STUDIO DIGITAL",
+  alternates: { canonical: SITE_URL },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -41,14 +58,32 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
+    locale: "id_ID",
+    url: SITE_URL,
     siteName: APP_NAME,
     title: APP_DEFAULT_TITLE,
     description: APP_DESCRIPTION,
+    images: [
+      {
+        url: OG_IMAGE,
+        width: 1200,
+        height: 630,
+        alt: "Kitsune — Stream Anime Gratis Sub Indo & Dub, Tanpa Iklan (PRIMEBYTE STUDIO DIGITAL)",
+        type: "image/jpeg",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: APP_DEFAULT_TITLE,
     description: APP_DESCRIPTION,
+    images: [OG_IMAGE],
+    creator: "@primebytestudio",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large" },
   },
 };
 

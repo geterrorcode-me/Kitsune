@@ -45,7 +45,18 @@ const getEpisodeData = async (
     )
     .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99));
 
-  const sources: Source[] = playableStreams.map((s) => ({
+  // Provider embed-only (mis. subindo bila resolve MP4 gagal): jangan buang
+  // semuanya — pertahankan embed aktif agar tombol server tetap bisa diklik
+  // dan player menampilkan iframe-nya, bukan mental ke provider lain.
+  const effectiveStreams =
+    playableStreams.length > 0
+      ? playableStreams
+      : rawStreams
+          .filter((s) => s?.url && s.isActive)
+          .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
+          .slice(0, 1);
+
+  const sources: Source[] = effectiveStreams.map((s) => ({
     url: s.url,
     type: s.type || "hls",
     server: s.server,

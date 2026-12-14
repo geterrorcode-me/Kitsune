@@ -3,26 +3,50 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_POCKETBASE_URL: https://pb.pbs.my.id
+        POCKETBASE_ORIGIN: http://pocketbase:8090
     image: kitsune:latest
     container_name: kitsune
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3100:3000"
     environment:
-      - NEXT_PUBLIC_POCKETBASE_URL=http://localhost:8090
+      - NEXT_PUBLIC_POCKETBASE_URL=https://anime.pbs.my.id/pb
+      - POCKETBASE_ORIGIN=http://pocketbase:8090
+
       - REDIS_URL=redis://redis:6379
+      - DOMAIN_URL=anime.pbs.my.id
+      - NODE_ENV=production
     depends_on:
       - redis
+      - pocketbase
+
+  pocketbase:
+    build:
+      context: .
+      dockerfile: Dockerfile.pb
+    image: kitsune-pb:latest
+    container_name: kitsune-pocketbase
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3101:8090"
+    volumes:
+      - pocketbase_data:/pb_data
 
   redis:
     image: redis:8-alpine
     container_name: kitsune-redis
     restart: unless-stopped
     command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru --save "" --appendonly no
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
 
 volumes:
   redis_data:
+  pocketbase_data:
+
+networks:
+  kitsune-net:
+    name: kitsune_default
+    external: true

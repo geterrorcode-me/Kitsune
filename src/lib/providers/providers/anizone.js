@@ -8,8 +8,12 @@ import {
   getPrequelOffset,
   json,
   titleIdentityScore,
+  assertNotCooling,
+  tripCooldown,
+  isCooldownStatus,
 } from "../core/new-provider-utils.js";
 import { get, set, isFresh, SHOW_IDENTITY_TTL } from "../core/smartcache.js";
+import { wreqFetch } from "../core/wreq.js";
 
 const BASE = "https://anizone.to";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36";
@@ -64,18 +68,29 @@ function cookieHeader(jar) {
 }
 
 async function request(url, options = {}) {
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      "User-Agent": UA,
-      "Accept-Language": "en-US,en;q=0.9",
-      ...options.headers,
-    },
-  });
+  // Circuit breaker bersama (core/new-provider-utils): anizone men-throttle
+  // IP kita (429, lalu 520) saat di-scrape beruntun. Selama cooldown, scrape
+  // segar dihentikan total (cache sehat tetap terlayani dari Redis).
+  assertNotCooling("anizone");
+  const { body, ...rest } = options;
+  const headers = {
+    "User-Agent": UA,
+    "Accept-Language": "en-US,en;q=0.9",
+    ...(options.headers || {}),
+  };
+  let response;
+  try {
+    response = await wreqFetch(url, { session: "anizone", ...rest, headers, body });
+  } catch {
+    response = await fetch(url, { ...rest, headers, body });
+  }
   const raw = await response.text();
   if (!response.ok) {
     const error = new Error(`AniZone HTTP ${response.status}: ${url}`);
     error.rawBody = raw;
+    if (isCooldownStatus("anizone", response.status)) {
+      throw tripCooldown("anizone", error, response);
+    }
     throw error;
   }
   return { raw, cookies: responseCookies(response) };
@@ -242,6 +257,19 @@ function csrf(html) {
   return String(html).match(/csrf-token"\s+content="([^"]+)"/i)?.[1] || "";
 }
 
+// Token CSRF untuk header Livewire: utamakan meta token, fallback cookie
+// XSRF-TOKEN yang di-decode (pola Laravel/Livewire standar).
+function csrfToken(state) {
+  if (state?.csrf) return state.csrf;
+  const raw = state?.cookies?.get?.("XSRF-TOKEN") || "";
+  if (!raw) return "";
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 function seconds(value) {
   const parts = String(value || "").match(/^(\d+):(\d{1,2})$/);
   if (!parts) return null;
@@ -304,7 +332,8 @@ async function loadPage(state, slug) {
       "Accept": "application/json, text/plain, */*",
       "Content-Type": "application/json",
       "X-Livewire": "",
-      "X-CSRF-TOKEN": state.csrf,
+      "X-CSRF-TOKEN": csrfToken(state),
+      "X-XSRF-TOKEN": csrfToken(state),
       "X-Requested-With": "XMLHttpRequest",
       "Origin": BASE,
       "Referer": `${BASE}/anime/${slug}`,

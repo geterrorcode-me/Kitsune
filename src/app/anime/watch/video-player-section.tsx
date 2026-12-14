@@ -31,6 +31,8 @@ import {
   detectLocalProxy,
 } from "@/lib/local-proxy";
 
+const providerLabel = (name: string) => name;
+
 const VideoPlayerSection = () => {
   const searchParams = useSearchParams();
   const animeIdParam = searchParams.get("anime") || "";
@@ -392,11 +394,11 @@ const VideoPlayerSection = () => {
             episodeNo: String(currentEpNumber),
             sub: subProvidersForEp.map((p, idx) => ({
               serverId: idx + 1,
-              serverName: p,
+              serverName: providerLabel(p),
             })),
             dub: dubProvidersForEp.map((p, idx) => ({
               serverId: idx + 1,
-              serverName: p,
+              serverName: providerLabel(p),
             })),
             raw: [],
           }}
@@ -436,7 +438,7 @@ const VideoPlayerSection = () => {
                     }`}
                     onClick={() => handleProviderSelect(pName, "sub")}
                   >
-                    {pName}
+                    {providerLabel(pName)}
                   </Button>
                 );
               })}
@@ -466,7 +468,7 @@ const VideoPlayerSection = () => {
                     }`}
                     onClick={() => handleProviderSelect(pName, "dub")}
                   >
-                    {pName}
+                    {providerLabel(pName)}
                   </Button>
                 );
               })}

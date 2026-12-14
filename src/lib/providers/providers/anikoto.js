@@ -1,6 +1,6 @@
 import { getMedia } from '../core/anilist.js';
 import { extractMegaPlayDetails } from "../extractors/megaplay.js";
-import { buildTitleSearchQueries, buildTitles, decodeEntities, titleIdentityScore } from "../core/new-provider-utils.js";
+import { buildTitleSearchQueries, buildTitles, decodeEntities, episodeMeta, titleIdentityScore } from "../core/new-provider-utils.js";
 
 const ANIKOTO = "https://anikototv.bz";
 const MAPPER = "https://mapper.nekostream.site/api/mal";
@@ -284,15 +284,18 @@ export async function getEpisodes(anilistId, ctx = {}) {
     const desc = azEp.overview || azEp.summary || null;
     const airDate = azEp.airDate || azEp.airdate || null;
 
+    const meta = episodeMeta(num, { anizip: anizipRes });
+    const scrapeTitle = row.title && !/^Episode \d+$/i.test(row.title) ? row.title : null;
+
     const base = {
       number: num,
-      title: row.title,
-      duration: null,
-      filler: false,
+      title: scrapeTitle || meta.title || row.title,
+      duration: meta.duration,
+      filler: meta.filler,
       uncensored: false,
-      description: desc,
-      image: img,
-      airDate: airDate
+      description: meta.description || desc,
+      image: meta.image || img,
+      airDate: meta.airDate || airDate
     };
 
     if (row.hasSub) {

@@ -1,4 +1,4 @@
-import { json, episodeMeta }                                  from "../core/new-provider-utils.js";
+import { json, episodeMeta, assertNotCooling, tripCooldown, isCooldownStatus }                                  from "../core/new-provider-utils.js";
 import { getMedia }                                        from "../core/anilist.js";
 import { get as cacheGet, set as cacheSet, isFresh,
          SHOW_IDENTITY_TTL }                               from "../core/smartcache.js";
@@ -12,15 +12,23 @@ const SENSHI_WREQ_BROWSER = process.env.SENSHI_WREQ_BROWSER || "chrome_149";
 const SENSHI_WREQ_OS = process.env.SENSHI_WREQ_OS || "windows";
 
 async function fetchEpisodeList(malId) {
+  assertNotCooling("senshi");
   const res = await fetch(`${BASE}/episodes/${malId}`, { headers: H });
-  if (!res.ok) throw new Error(`Senshi episodes ${res.status} (MAL ${malId})`);
+  if (!res.ok) {
+    const error = new Error(`Senshi episodes ${res.status} (MAL ${malId})`);
+    throw isCooldownStatus("senshi", res.status) ? tripCooldown("senshi", error, res) : error;
+  }
   const data = await res.json();
   return Array.isArray(data) ? data : [];
 }
 
 async function fetchEmbeds(malId, epNum) {
+  assertNotCooling("senshi");
   const res = await fetch(`${BASE}/episode-embeds/${malId}/${epNum}`, { headers: H });
-  if (!res.ok) throw new Error(`Senshi embeds ${res.status} (MAL ${malId} ep ${epNum})`);
+  if (!res.ok) {
+    const error = new Error(`Senshi embeds ${res.status} (MAL ${malId} ep ${epNum})`);
+    throw isCooldownStatus("senshi", res.status) ? tripCooldown("senshi", error, res) : error;
+  }
   const data = await res.json();
   return Array.isArray(data) ? data : [];
 }
@@ -64,6 +72,9 @@ function mapTrack(track) {
 
 async function fetchVidCloudSources(remoteSourceId) {
   if (!remoteSourceId) return [];
+  // 403 di vidcloud kemungkinan source-id basi, bukan throttle IP senshi.to —
+  // hanya 429 yang memicu cooldown (bucket terpisah "senshi-vidcloud").
+  assertNotCooling("senshi-vidcloud");
   const url = `${VID_CLOUD}/_v1/sources?id=${encodeURIComponent(remoteSourceId)}`;
   const headers = {
     "User-Agent": UA,
@@ -84,7 +95,10 @@ async function fetchVidCloudSources(remoteSourceId) {
     res = await fetch(url, { headers });
   }
 
-  if (!res.ok) throw new Error(`Senshi vidcloud ${res.status} (source ${remoteSourceId})`);
+  if (!res.ok) {
+    const error = new Error(`Senshi vidcloud ${res.status} (source ${remoteSourceId})`);
+    throw res.status === 429 ? tripCooldown("senshi-vidcloud", error, res) : error;
+  }
   const data = await res.json();
   return Array.isArray(data) ? data : data ? [data] : [];
 }

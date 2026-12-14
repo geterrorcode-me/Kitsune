@@ -18,6 +18,56 @@ export async function fetchHtml(url, headers = {}) {
   return res.text();
 }
 
+// --- Shared 429/403 circuit breaker (dulu hanya di animedunya.js) ---
+// Situs yang men-throttle IP kita (anizone 429/520, senshi 403) berhenti
+// di-scrape segar selama cooldown; cache Redis yang sehat tidak tersentuh.
+// Error yang dilempar selalu membawa { retryAfterMs, cooldownUntil }.
+const COOLDOWN_STATUSES = new Set([403, 429, 520, 522, 523, 524]);
+const cooldowns = new Map();
+
+export function retryAfterMs(response) {
+  const raw = response?.headers?.get?.("retry-after");
+  if (!raw) return null;
+  const secs = Number(raw);
+  if (Number.isFinite(secs) && secs > 0) return secs * 1000;
+  const when = Date.parse(raw);
+  return Number.isFinite(when) ? Math.max(0, when - Date.now()) : null;
+}
+
+export function cooldownError(name, until) {
+  const err = new Error(`${name}: cooldown ${Math.ceil((until - Date.now()) / 1000)}s (throttle backoff)`);
+  err.retryAfterMs = Math.max(0, until - Date.now());
+  err.cooldownUntil = until;
+  err.cooldown = true;
+  return err;
+}
+
+export function tripCooldown(name, error, response, statuses = COOLDOWN_STATUSES) {
+  const wait = retryAfterMs(response);
+  const cooldown = Math.min(30 * 60 * 1000, Math.max(wait ?? 5 * 60 * 1000, 60 * 1000));
+  const until = Date.now() + cooldown;
+  cooldowns.set(name, until);
+  error.retryAfterMs = cooldown;
+  error.cooldownUntil = until;
+  error.cooldown = true;
+  return error;
+}
+
+// Kembalikan true bila status harus memicu cooldown untuk provider `name`.
+export function isCooldownStatus(name, status) {
+  return COOLDOWN_STATUSES.has(status);
+}
+
+export function assertNotCooling(name) {
+  const until = cooldowns.get(name) || 0;
+  if (Date.now() < until) throw cooldownError(name, until);
+}
+
+export function cooldownRemainingMs(name) {
+  const until = cooldowns.get(name) || 0;
+  return Math.max(0, until - Date.now());
+}
+
 export function decodeEntities(s = "") {
   return s
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))

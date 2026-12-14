@@ -38,3 +38,5 @@ GEMINI.md
 .codegraph/
 .specify/
 specs/
+/pb_data/
+.ccache/

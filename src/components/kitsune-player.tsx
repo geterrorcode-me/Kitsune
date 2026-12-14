@@ -147,6 +147,9 @@ function KitsunePlayer({
   );
 
   // --- Construct Stream URI via active HLS proxy (/api/proxy or local companion) ---
+  // Semua stream (termasuk MP4 progresif) lewat proxy: proxy kini meneruskan
+  // Range & CORS untuk video progresif (lihat /api/proxy). MP4 langsung dari CDN
+  // asal ditolak browser karena CDN sumber tidak mengirim header CORS.
   const firstSource = episodeInfo?.sources?.[0];
   const uri = useMemo(() => {
     if (!firstSource?.url) return null;
@@ -295,7 +298,15 @@ function KitsunePlayer({
     skipTimesRef.current.outroStart = outroStart;
     skipTimesRef.current.outroEnd = outroEnd; // Store the raw value
 
-    // Subtitle Track Selector Options - prioritize English as default
+    // Subtitle default priority: Indonesian (sub Indo first) -> English forced -> English -> provider default
+    const isIndonesian = (lang?: string) => {
+      const l = (lang || "").toLowerCase();
+      return l === "id" || l === "ind" || l.includes("indonesian") || l.includes("bahasa");
+    };
+    const isEnglishForced = (lang?: string) => {
+      const l = (lang || "").toLowerCase();
+      return l.includes("english") && l.includes("forced");
+    };
     const isEnglish = (lang?: string) => {
       const l = (lang || "").toLowerCase();
       return l === "en" || l === "eng" || l.includes("english");
@@ -306,6 +317,9 @@ function KitsunePlayer({
     );
 
     const defaultTrack =
+      validSubtitles.find((t) => isIndonesian(t.lang))?.url ||
+      validSubtitles.find((t) => isEnglishForced(t.lang) && t.default)?.url ||
+      validSubtitles.find((t) => isEnglishForced(t.lang))?.url ||
       validSubtitles.find((t) => isEnglish(t.lang) && t.default)?.url ||
       validSubtitles.find((t) => isEnglish(t.lang))?.url ||
       validSubtitles.find((t) => t.default)?.url ||
@@ -429,6 +443,9 @@ function KitsunePlayer({
             const hls = new Hls();
             hls.loadSource(url);
             hls.attachMedia(videoElement);
+            // artplayer-plugin-hls-control membaca art.hls pada event ready/restart
+            // dan throw 'Cannot find instance of HLS from "art.hls"' bila tidak di-set.
+            (artPlayerInstance as any).hls = hls;
             hls.on(Hls.Events.ERROR, (event, data) => {
               if (data.fatal) {
                 console.error("Fatal HLS error encountered:", data);
@@ -456,7 +473,12 @@ function KitsunePlayer({
         },
       },
       plugins: [
-        artplayerPluginHlsControl({
+        // Plugin HLS-control hanya untuk stream m3u8. Untuk MP4 progresif
+        // (subindo) ia throw "Cannot find instance of HLS from art.hls".
+        ...(firstSource?.type === "mp4"
+          ? []
+          : [
+              artplayerPluginHlsControl({
           // Configure HLS controls
           quality: {
             control: true,
@@ -473,7 +495,8 @@ function KitsunePlayer({
             title: "Audio",
             auto: "Auto",
           },
-        }),
+              }),
+            ]),
         artplayerPluginAmbilight({
           // Configure Ambilight
           blur: "30", // Use numbers
