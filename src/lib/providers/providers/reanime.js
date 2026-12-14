@@ -267,6 +267,10 @@ async function handleWatch3(anilistId, audio, epNum, origin) {
     url: item.url,
     type: "hls",
     embed: source.dataLink,
+    // Subtitle hosts (fernbucket/lostdreamland) 404 without a flixcloud
+    // Referer/Origin; the player forwards this as the proxy referer for
+    // subtitle fetches. The embed origin is flixcloud.cc for every server.
+    referer: `${new URL(source.dataLink).origin}/`,
     key: item.key ?? null,
     playlist_key: item.playlist_key ?? item.key ?? null,
     subtitles: item.subtitles ?? [],

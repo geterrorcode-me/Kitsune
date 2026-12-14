@@ -155,6 +155,10 @@ function normalizeWatchPayload(data, skipTimes) {
 
 const watchInflight = new Map();
 const SIGNED_STREAM_WATCH_TTL = 60_000;
+// animedunya fs* file dirs expire 30-35 min after scrape (measured 2026-12-14:
+// dir alive at 30m, 404 at 35m; cached dirs dead by 49-81m). The default 2h
+// WATCH_TTL served dead stream/subtitle URLs, so this route uses 10 min.
+const ANIMEDUNYA_WATCH_TTL = 10 * 60_000;
 
 async function cachedWatch(cacheKey, handlerFn, ttl = WATCH_TTL) {
   const entry = await getAsync(cacheKey);
@@ -354,7 +358,8 @@ export default {
       const [, id, audio, ep] = m;
       return cachedWatch(
         `watch:animedunya:${id}:${audio}:${ep}`,
-        () => animedunyaHandler.fetch(request)
+        () => animedunyaHandler.fetch(request),
+        ANIMEDUNYA_WATCH_TTL
       );
     }
 
