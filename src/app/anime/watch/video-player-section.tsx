@@ -209,6 +209,12 @@ const VideoPlayerSection = () => {
     setSelectedEpisode,
   ]);
 
+  // Provider embed-only (MKISSA bila extraction stream gagal): embed page
+  // ditampilkan sebagai iframe di bawah, JANGAN pantulkan klik-nya ke
+  // provider lain — tombolnya harus tetap terasa bisa diklik.
+  const embedSourceUrl = episodeData?.embedSources?.[0]?.url;
+  const hasEmbedSource = Boolean(embedSourceUrl);
+
   // Auto-advance if non-loading episodeData returned 0 playable sources
   useEffect(() => {
     if (
@@ -216,7 +222,8 @@ const VideoPlayerSection = () => {
       !isLoadingData &&
       activeEpisodeId.includes("watch/") &&
       episodeData &&
-      (!episodeData.sources || episodeData.sources.length === 0)
+      (!episodeData.sources || episodeData.sources.length === 0) &&
+      !hasEmbedSource
     ) {
       tryNextProviderOrFallback();
     }
@@ -225,13 +232,16 @@ const VideoPlayerSection = () => {
     isLoadingData,
     activeEpisodeId,
     episodeData,
+    hasEmbedSource,
     tryNextProviderOrFallback,
   ]);
 
   const isFallbackActive =
     useFallback ||
     !activeEpisodeId.includes("watch/") ||
-    (!isLoadingData && (!episodeData || !episodeData.sources?.length));
+    (!isLoadingData &&
+      (!episodeData ||
+        (!episodeData.sources?.length && !episodeData.embedSources?.length)));
 
   // Listen to postMessage events from Fallback Player iframe (megaplay.buzz)
   useEffect(() => {
@@ -372,9 +382,23 @@ const VideoPlayerSection = () => {
   const fallbackEpId = currentEpNumber || "1";
   const fallbackSrc = `https://megaplay.buzz/stream/ani/${fallbackAnimeId}/${fallbackEpId}/${activeCategory}`;
 
+  const showEmbedPlayer =
+    !useFallback && hasEmbedSource && !episodeData?.sources?.length;
+
   return (
     <div className="flex flex-col gap-3 w-full">
-      {isFallbackActive || !episodeData ? (
+      {showEmbedPlayer ? (
+        <div className="relative w-full h-auto aspect-video min-h-[20vh] sm:min-h-[30vh] md:min-h-[40vh] lg:min-h-[60vh] max-h-[500px] lg:max-h-[calc(100vh-150px)] bg-black overflow-hidden rounded-xl border border-slate-800">
+          <iframe
+            key={`embed-${activeEpisodeId}-${embedSourceUrl}`}
+            src={embedSourceUrl}
+            width="100%"
+            height="100%"
+            allowFullScreen
+            className="w-full h-full border-0"
+          ></iframe>
+        </div>
+      ) : isFallbackActive || !episodeData ? (
         <div className="relative w-full h-auto aspect-video min-h-[20vh] sm:min-h-[30vh] md:min-h-[40vh] lg:min-h-[60vh] max-h-[500px] lg:max-h-[calc(100vh-150px)] bg-black overflow-hidden rounded-xl border border-slate-800">
           <iframe
             key={`${fallbackAnimeId}-${fallbackEpId}-${activeCategory}`}

@@ -303,11 +303,24 @@ export interface SkipInterval {
   end: number;
 }
 
+export interface MkissaSourceItem {
+  url: string;
+  type?: string;
+  name?: string;
+  extractedUrl?: string | null;
+  extractedType?: string | null;
+  priority?: number;
+  headers?: Record<string, string>;
+  downloads?: unknown;
+}
+
 export interface WatchSourcesResponse {
   anilistId?: number;
   episode?: number;
   audio?: "sub" | "dub";
   streams: StreamSourceItem[];
+  // Provider embed-only (MKISSA) mengirim daftar embed di sini, bukan streams.
+  sources?: MkissaSourceItem[];
   subtitles?: SubtitleItem[];
   intro?: SkipInterval;
   outro?: SkipInterval;

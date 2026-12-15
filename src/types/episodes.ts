@@ -21,6 +21,9 @@ export interface IEpisodeSource {
   intro: Intro;
   outro: Outro;
   sources: Source[];
+  // Embed-only fallback (mis. MKISSA: iframe/player pages bila extraction
+  // stream gagal). Di-render sebagai iframe oleh video-player-section.
+  embedSources?: Source[];
   anilistID: number;
   malID: number;
 }

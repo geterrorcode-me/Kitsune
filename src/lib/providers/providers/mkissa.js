@@ -1630,6 +1630,21 @@ async function handleWatch(anilistId, audio, epNum, captcha = null) {
   if (!episode) throw new Error("Episode not found");
   const sources = await Promise.all((episode.sourceUrls || []).map(extractSource));
   sources.sort((a, b) => b.priority - a.priority);
+  // Frontend (get-episode-data) hanya membaca `streams`. Tanpa ini MKISSA
+  // terlihat kosong dan klik tombolnya memantul ke provider lain. Turunkan
+  // extraction yang berhasil menjadi stream hls/mp4; sumber iframe/player
+  // yang gagal extract tetap dikirim sebagai `sources` (fallback embed).
+  const streams = sources.filter(
+    (s) => s.extractedUrl && (s.extractedType === "hls" || s.extractedType === "mp4")
+  ).map((s) => ({
+    server: s.name || undefined,
+    type: s.extractedType,
+    url: s.extractedUrl,
+    referer: s.headers?.Referer || REFERER,
+    headers: s.headers,
+    priority: s.priority,
+    isActive: true
+  }));
   const epMeta = anizip?.episodes?.[String(epNum)] ?? {};
   const data = {
     anilistId: Number(anilistId),
@@ -1638,6 +1653,7 @@ async function handleWatch(anilistId, audio, epNum, captcha = null) {
     audio,
     intro: epMeta.intro ?? null,
     outro: epMeta.outro ?? null,
+    streams,
     sources
   };
   watchMemoryCache.set(cacheKey, { data, expiresAt: Date.now() + WATCH_MEMORY_TTL });

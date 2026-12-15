@@ -65,6 +65,25 @@ const getEpisodeData = async (
     playlist_key: s.playlist_key || s.key,
   }));
 
+  // Fallback embed (MKISSA): provider ini mengirim embed page di
+  // data.sources (type iframe/player), bukan streams. Bila streams kosong,
+  // pertahankan embed-nya agar player-section bisa menampilkannya sebagai
+  // iframe — tanpa ini klik MKISSA terasa mati (auto-advance memantulkan
+  // selection ke provider lain begitu sources kosong).
+  const embedSources: Source[] =
+    sources.length === 0 && Array.isArray(data?.sources)
+      ? data.sources
+          .filter((s) => s?.url && (s.type === "iframe" || s.type === "player"))
+          .sort((a, b) => (b?.priority ?? 0) - (a?.priority ?? 0))
+          .map((s) => ({
+            url: s.url,
+            type: s.type || "iframe",
+            server: s.name,
+            referer: s.headers?.Referer || s.headers?.referer || "",
+            headers: s.headers,
+          }))
+      : [];
+
 const SUB_LANG_MAP: Record<string, string> = {
   en: "English", eng: "English", enm: "English",
   es: "Spanish", spa: "Spanish", "es-419": "Spanish (Latin America)",
@@ -155,6 +174,7 @@ function resolveSubLabel(sub: any, fileUrl: string): string {
     intro: data?.intro || { start: 0, end: 0 },
     outro: data?.outro || { start: 0, end: 0 },
     sources,
+    embedSources,
     anilistID: anilistId,
     malID: 0,
   };
