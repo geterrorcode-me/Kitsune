@@ -42,9 +42,10 @@ export function cooldownError(name, until) {
   return err;
 }
 
-export function tripCooldown(name, error, response, statuses = COOLDOWN_STATUSES) {
-  const wait = retryAfterMs(response);
-  const cooldown = Math.min(30 * 60 * 1000, Math.max(wait ?? 5 * 60 * 1000, 60 * 1000));
+export function tripCooldown(name, error, response, waitMs) {
+  const retry = retryAfterMs(response);
+  const base = Number.isFinite(waitMs) && waitMs > 0 ? waitMs : (retry ?? 5 * 60 * 1000);
+  const cooldown = Math.min(30 * 60 * 1000, Math.max(base, 60 * 1000));
   const until = Date.now() + cooldown;
   cooldowns.set(name, until);
   error.retryAfterMs = cooldown;

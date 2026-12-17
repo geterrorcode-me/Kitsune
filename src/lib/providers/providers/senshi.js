@@ -11,24 +11,39 @@ const H    = { "User-Agent": UA, "Referer": `${BASE}/` };
 const SENSHI_WREQ_BROWSER = process.env.SENSHI_WREQ_BROWSER || "chrome_149";
 const SENSHI_WREQ_OS = process.env.SENSHI_WREQ_OS || "windows";
 
-async function fetchEpisodeList(malId) {
-  assertNotCooling("senshi");
-  const res = await fetch(`${BASE}/episodes/${malId}`, { headers: H });
+// senshi.to bisa mati di lapisan DNS (NODATA di Cloudflare & Google DNS,
+// terverifikasi 2026-12-17) tanpa pernah menghasilkan status HTTP. Error
+// jaringan di sini tidak membawa status, jadi cooldown status-based tidak
+// pernah kepicu — fan-out retry host mati di setiap request. Kita perlakukan
+// kegagalan jaringan sebagai cooldown 30 menit (upstream bisa hidup lagi).
+const SENSHI_NET_COOLDOWN_MS = 30 * 60 * 1000;
+
+async function senshiFetch(url, label, malId) {
+  let res;
+  try {
+    res = await fetch(url, { headers: H });
+  } catch (err) {
+    const cause = err?.cause?.code ?? err?.message ?? "network error";
+    const error = new Error(`Senshi ${label} unreachable (MAL ${malId}): ${cause}`);
+    throw tripCooldown("senshi", error, null, SENSHI_NET_COOLDOWN_MS);
+  }
   if (!res.ok) {
-    const error = new Error(`Senshi episodes ${res.status} (MAL ${malId})`);
+    const error = new Error(`Senshi ${label} ${res.status} (MAL ${malId})`);
     throw isCooldownStatus("senshi", res.status) ? tripCooldown("senshi", error, res) : error;
   }
+  return res;
+}
+
+async function fetchEpisodeList(malId) {
+  assertNotCooling("senshi");
+  const res = await senshiFetch(`${BASE}/episodes/${malId}`, "episodes", malId);
   const data = await res.json();
   return Array.isArray(data) ? data : [];
 }
 
 async function fetchEmbeds(malId, epNum) {
   assertNotCooling("senshi");
-  const res = await fetch(`${BASE}/episode-embeds/${malId}/${epNum}`, { headers: H });
-  if (!res.ok) {
-    const error = new Error(`Senshi embeds ${res.status} (MAL ${malId} ep ${epNum})`);
-    throw isCooldownStatus("senshi", res.status) ? tripCooldown("senshi", error, res) : error;
-  }
+  const res = await senshiFetch(`${BASE}/episode-embeds/${malId}/${epNum}`, "embeds", malId);
   const data = await res.json();
   return Array.isArray(data) ? data : [];
 }

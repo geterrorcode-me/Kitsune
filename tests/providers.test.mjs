@@ -45,9 +45,10 @@ const PROVIDERS = [
   { name: "anipm" },
   {
     name: "senshi",
-    // senshi.to menolak IP server asal (Cloudflare 403); TTL cooldown di
-    // provider menjaga cache tetap terlayani, tapi scrape segar gagal.
-    upstreamBroken: "senshi.to currently returns Cloudflare HTTP 403",
+    // senshi.to mati di DNS (NODATA di Cloudflare & Google DNS, dicek
+    // 2026-12-17). Error jaringan kini memicu cooldown 30 menit di provider,
+    // tapi scrape segar tetap mustahil sampai upstream hidup kembali.
+    upstreamBroken: "senshi.to DNS is dead (NODATA) — upstream unreachable",
   },
   {
     name: "animedunya",
