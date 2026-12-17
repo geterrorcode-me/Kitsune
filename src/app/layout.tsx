@@ -95,13 +95,25 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* GA4 di-fire dari dalam container GTM (tag Google Tag), jadi tidak ada gtag('config') langsung di sini — dua-duanya aktif = page_view dobel. */}
         <Script id="google-tag-manager" strategy="afterInteractive">
           {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
           new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
           j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
           })(window,document,'script','dataLayer','GTM-T4QSXBZG');`}
+        </Script>
+        {/* GA4 stream G-K7QM9KR6PK. Kalau di dalam container GTM ada Google Tag untuk ID yang sama, matikan salah satu — dua-duanya aktif = page_view dobel. */}
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-K7QM9KR6PK"
+          strategy="afterInteractive"
+        />
+        <Script id="google-analytics" strategy="afterInteractive">
+          {`
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+
+          gtag('config', 'G-K7QM9KR6PK');`}
         </Script>
         <link rel="icon" href="/icon.png" type="image/png" sizes="192x192" />
       </head>
