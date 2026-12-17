@@ -11,7 +11,7 @@ const CONTACT = "support@pbs.my.id";
 
 export default function DmcaPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-12 text-slate-200">
+    <main className="mx-auto w-full max-w-3xl px-5 pt-28 pb-16 text-slate-200">
       <h1 className="text-3xl font-bold text-white mb-2">DMCA &amp; Penghapusan Konten</h1>
       <p className="text-sm text-slate-400 mb-8">
         Terakhir diperbarui: 12 Desember 2026 · PRIMEBYTE STUDIO DIGITAL
