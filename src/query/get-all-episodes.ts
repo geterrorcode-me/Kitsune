@@ -14,6 +14,7 @@ const KNOWN_PROVIDERS = [
   "animenosub",
   "kaa",
   "animedunya",
+  "animeheaven",
   "animeonsen",
   "senshi",
   "anipm",

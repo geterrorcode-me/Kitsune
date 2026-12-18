@@ -10,6 +10,7 @@ import aniwavesHandler             from "./providers/aniwaves.js";
 import senshiHandler               from "./providers/senshi.js";
 import kaaHandler                  from "./providers/kickassanime.js";
 import animedunyaHandler           from "./providers/animedunya.js";
+import animeheavenHandler          from "./providers/animeheaven.js";
 import animeonsenHandler           from "./providers/animeonsen.js";
 import anipmHandler                from "./providers/anipm.js";
 import { getEpisodesResponse, getFilteredEpisodesResponse } from "./core/episode-cache.js";
@@ -159,6 +160,10 @@ const SIGNED_STREAM_WATCH_TTL = 60_000;
 // dir alive at 30m, 404 at 35m; cached dirs dead by 49-81m). The default 2h
 // WATCH_TTL served dead stream/subtitle URLs, so this route uses 10 min.
 const ANIMEDUNYA_WATCH_TTL = 10 * 60_000;
+// animeheaven gate.php answers with signed ct./sr./co.animeheaven.me MP4 urls that
+// expire quickly (same class of problem as animedunya's fs* dirs), so this
+// route keeps a 10-min TTL instead of the default 2h.
+const ANIMEHEAVEN_WATCH_TTL = 10 * 60_000;
 
 async function cachedWatch(cacheKey, handlerFn, ttl = WATCH_TTL) {
   const entry = await getAsync(cacheKey);
@@ -363,6 +368,16 @@ export default {
       );
     }
 
+    m = path.match(/^\/watch\/animeheaven\/(\d+)\/(sub|dub)\/animeheaven-(\d+)\/?$/);
+    if (m) {
+      const [, id, audio, ep] = m;
+      return cachedWatch(
+        `watch:animeheaven:${id}:${audio}:${ep}`,
+        () => animeheavenHandler.fetch(request),
+        ANIMEHEAVEN_WATCH_TTL
+      );
+    }
+
     m = path.match(/^\/watch\/animeonsen\/(\d+)\/(sub|dub)\/animeonsen-(\d+)\/?$/);
     if (m) {
       const [, id, audio, ep] = m;
@@ -399,6 +414,7 @@ export default {
         "senshi",
         "kaa",
         "animedunya",
+        "animeheaven",
         "animeonsen",
         "anipm",
       ],
@@ -417,6 +433,7 @@ export default {
         "/watch/senshi/:id/sub|dub/senshi-:ep",
         "/watch/kaa/:id/sub|dub/kaa-:ep",
         "/watch/animedunya/:id/sub|dub/animedunya-:ep",
+        "/watch/animeheaven/:id/sub|dub/animeheaven-:ep",
         "/watch/animeonsen/:id/sub|dub/animeonsen-:ep",
         "/watch/anipm/:id/sub|dub/anipm-:ep",
       ],

@@ -20,6 +20,7 @@ export async function GET() {
         "senshi",
         "kaa",
         "animedunya",
+        "animeheaven",
         "animeonsen",
         "anipm",
       ],
