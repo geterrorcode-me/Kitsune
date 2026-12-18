@@ -179,6 +179,11 @@ export async function extractMegaPlayDetails(embedUrl, { fetchImpl = fetch, user
     "Referer": referer ?? `${pageUrl.origin}/`,
   };
   const pageHtml = await fetchText(fetchImpl, pageUrl, pageHeaders);
+  // The site's own player resolves the file through the player element's
+  // data-id (`episodeId = $("#megaplay-player").data("id")` in e1-player).
+  // The settings `cid` is a different id space: querying getSources by cid
+  // returns a different file (another title's stream and track set), so it
+  // must never be substituted for the page's data-id here.
   const fileId = pageHtml.match(/data-id=["']([^"']+)["']/i)?.[1];
   if (!fileId) throw new Error(`MegaPlay file id not found: ${embedUrl}`);
   const scriptUrls = [...pageHtml.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)]

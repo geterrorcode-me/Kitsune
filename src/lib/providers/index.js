@@ -12,6 +12,7 @@ import kaaHandler                  from "./providers/kickassanime.js";
 import animedunyaHandler           from "./providers/animedunya.js";
 import animeheavenHandler          from "./providers/animeheaven.js";
 import animeonsenHandler           from "./providers/animeonsen.js";
+import megaplayHandler             from "./providers/megaplay.js";
 import anipmHandler                from "./providers/anipm.js";
 import { getEpisodesResponse, getFilteredEpisodesResponse } from "./core/episode-cache.js";
 import { resolveProviders }         from "./core/episode-strategy.js";
@@ -164,6 +165,10 @@ const ANIMEDUNYA_WATCH_TTL = 10 * 60_000;
 // expire quickly (same class of problem as animedunya's fs* dirs), so this
 // route keeps a 10-min TTL instead of the default 2h.
 const ANIMEHEAVEN_WATCH_TTL = 10 * 60_000;
+// The shared MegaPlay extractor may sign stream URLs with a ~90s token and
+// the underlying hosts rotate, so megaplay uses the same 60s TTL as the other
+// signed-stream providers instead of the default 2h.
+const MEGAPLAY_WATCH_TTL = 60_000;
 
 async function cachedWatch(cacheKey, handlerFn, ttl = WATCH_TTL) {
   const entry = await getAsync(cacheKey);
@@ -378,6 +383,16 @@ export default {
       );
     }
 
+    m = path.match(/^\/watch\/megaplay\/(\d+)\/(sub|dub)\/megaplay-(\d+)\/?$/);
+    if (m) {
+      const [, id, audio, ep] = m;
+      return cachedWatch(
+        `watch:megaplay:${id}:${audio}:${ep}`,
+        () => megaplayHandler.fetch(request),
+        MEGAPLAY_WATCH_TTL
+      );
+    }
+
     m = path.match(/^\/watch\/animeonsen\/(\d+)\/(sub|dub)\/animeonsen-(\d+)\/?$/);
     if (m) {
       const [, id, audio, ep] = m;
@@ -415,6 +430,7 @@ export default {
         "kaa",
         "animedunya",
         "animeheaven",
+        "megaplay",
         "animeonsen",
         "anipm",
       ],
@@ -434,6 +450,7 @@ export default {
         "/watch/kaa/:id/sub|dub/kaa-:ep",
         "/watch/animedunya/:id/sub|dub/animedunya-:ep",
         "/watch/animeheaven/:id/sub|dub/animeheaven-:ep",
+        "/watch/megaplay/:id/sub|dub/megaplay-:ep",
         "/watch/animeonsen/:id/sub|dub/animeonsen-:ep",
         "/watch/anipm/:id/sub|dub/anipm-:ep",
       ],

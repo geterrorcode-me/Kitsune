@@ -15,6 +15,7 @@ const KNOWN_PROVIDERS = [
   "kaa",
   "animedunya",
   "animeheaven",
+  "megaplay",
   "animeonsen",
   "senshi",
   "anipm",

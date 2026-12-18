@@ -21,6 +21,7 @@ export async function GET() {
         "kaa",
         "animedunya",
         "animeheaven",
+        "megaplay",
         "animeonsen",
         "anipm",
       ],
